@@ -127,3 +127,7 @@ Set `Shop:Checkout` in `appsettings.json` to `Naive` or `Safe`.
 - [x] Search orders until a rule breaks, with a timeline and a replayable order
 - [ ] Skip orders that cannot change the outcome
 - [ ] NuGet package
+
+## License
+
+[MIT](LICENSE)
