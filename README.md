@@ -132,4 +132,4 @@ Set `Shop:Checkout` in `appsettings.json` to `Naive` or `Safe`.
 
 ## License
 
-[MIT](LICENSE)
+[MIT](https://github.com/victorFaust/Interleave/blob/main/LICENSE)

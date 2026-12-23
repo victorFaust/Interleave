@@ -2,9 +2,11 @@ using System.Collections;
 
 namespace Interleave;
 
+/// <summary>What a step did: ran a query, or committed or rolled back a transaction.</summary>
 public enum StepKind { Query, Commit, Rollback }
 
 /// <param name="Request">The request that took the step.</param>
+/// <param name="Kind">Whether the step was a query, a commit or a rollback.</param>
 /// <param name="Sql">The command text, or null for a commit or rollback.</param>
 /// <param name="Blocked">The step waited for a lock, so another request went ahead.</param>
 /// <param name="Failed">The database reported an error or the step was cancelled.</param>
