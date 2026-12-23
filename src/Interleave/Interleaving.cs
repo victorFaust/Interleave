@@ -47,6 +47,7 @@ public static partial class Interleaving
     }
 }
 
+/// <summary>Timing settings for a run.</summary>
 public sealed record InterleavingOptions
 {
     /// <summary>
@@ -63,4 +64,5 @@ public sealed record InterleavingOptions
 /// <param name="Timeline">Every step, in the order it was started.</param>
 public sealed record InterleavingResult<T>(IReadOnlyList<T> Results, Timeline Timeline);
 
+/// <summary>The order could not be followed, or a search could not continue.</summary>
 public sealed class InterleavingException(string message, Exception? inner = null) : Exception(message, inner);

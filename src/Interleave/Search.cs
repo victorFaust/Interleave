@@ -16,6 +16,8 @@ public static partial class Interleaving
     /// </summary>
     /// <param name="setup">Creates fresh data for each order, such as a new gift card.</param>
     /// <param name="rule">Returns true if the outcome is acceptable.</param>
+    /// <param name="options">Limits for the search and timing settings for each run.</param>
+    /// <param name="requests">The requests to run together, each with a unique name.</param>
     /// <exception cref="InterleavingException">An order could not be followed, or a request threw.</exception>
     public static async Task<SearchResult<T>> SearchAsync<TState, T>(
         Func<Task<TState>> setup,
@@ -96,11 +98,13 @@ public static partial class Interleaving
     }
 }
 
+/// <summary>Limits for a search.</summary>
 public sealed record SearchOptions
 {
     /// <summary>Stops after this many orders. The number of orders grows quickly with each request and step.</summary>
     public int MaxOrders { get; init; } = 500;
 
+    /// <summary>Timing settings for each run.</summary>
     public InterleavingOptions Interleaving { get; init; } = new();
 }
 

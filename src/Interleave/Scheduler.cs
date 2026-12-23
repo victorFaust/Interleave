@@ -3,7 +3,7 @@ using System.Diagnostics;
 namespace Interleave;
 
 /// <summary>
-/// Requests call <see cref="BeginStepAsync"/> before touching the database and wait there.
+/// Requests call <see cref="Participant.BeginStepAsync"/> before touching the database and wait there.
 /// <see cref="DriveAsync"/> lets them through one step at a time.
 /// </summary>
 internal sealed class Scheduler
