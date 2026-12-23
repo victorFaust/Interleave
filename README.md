@@ -2,12 +2,11 @@
 
 Finds the bug that lets customers spend the same money twice.
 
-Interleave runs two or more requests against a real PostgreSQL database and controls
-the order of their queries, so a race condition happens every time instead of
-once in a while.
+Interleave runs two or more requests against a real PostgreSQL database, tries
+different orders of their queries, and shows you an order that breaks your rule. You
+can then replay that order every time, instead of hoping to hit the bug again.
 
-**Status: early.** You choose the order by hand today. Searching for a bad order
-automatically is not built yet.
+**Status: early.** The API may still change.
 
 ## The bug
 
@@ -23,7 +22,7 @@ A gift card holds 100. Two checkouts for 100 arrive together:
 Both succeed, so 200 of goods were paid for with 100. Run one after the other,
 the same code behaves correctly, which is why ordinary tests miss it.
 
-## Reproduce it
+## Find it
 
 Add the interceptor to your `DbContext`:
 
@@ -31,7 +30,44 @@ Add the interceptor to your `DbContext`:
 options.AddInterceptors(new InterleaveInterceptor());
 ```
 
-Then list whose turn it is:
+Then describe fresh data, a rule and the requests:
+
+```csharp
+var search = await Interleaving.SearchAsync(
+    setup: () => shop.CreateCardAsync(100),
+    rule: async (card, _) => (await shop.GetCardAsync(card)).Spent <= 100,
+    ("A", card => shop.CheckoutAsync(card, 100)),
+    ("B", card => shop.CheckoutAsync(card, 100)));
+
+Assert.True(search.IsComplete, search.ToString());
+```
+
+For the broken checkout in this repo, the search finds the bug on its second try
+(SQL shortened here):
+
+```text
+Order 2 broke the rule.
+Replay with order ["B"]:
+1. B: SELECT ... FROM "GiftCards" ...
+2. A: SELECT ... FROM "GiftCards" ...
+3. A: UPDATE "GiftCards" ...; INSERT INTO "Orders" ...
+4. A: COMMIT
+5. B: UPDATE "GiftCards" ...; INSERT INTO "Orders" ...
+6. B: COMMIT
+```
+
+For the fixed checkout it reports `The rule held in all 24 orders.`
+
+- Orders with the fewest interruptions go first, so the first failure is usually simple.
+- `IsComplete` is true only if every order was tried and the rule held.
+- The number of orders grows quickly: two requests with 4 steps each have up to 70, and
+  three have up to 34,650. The search stops after `MaxOrders`, 500 by default.
+- A request that throws stops the search. Catch errors you expect, such as deadlocks,
+  inside the request.
+
+## Replay it
+
+List whose turn it is:
 
 ```csharp
 var run = await Interleaving.RunAsync(["A", "B"],
@@ -65,8 +101,8 @@ so Interleave can tell the requests apart. See `ShopApp.cs`.
 
 - `src/Interleave`: the library
 - `samples/GiftCardShop`: the demo API, with a `Naive` (broken) and a `Safe` checkout
-- `tests/Interleave.Tests`: the ordering rules, no database needed
-- `tests/GiftCardShop.Tests`: the double spend, forced against both checkouts
+- `tests/Interleave.Tests`: the ordering rules and the search, no database needed
+- `tests/GiftCardShop.Tests`: the double spend, found and replayed on PostgreSQL
 
 ## Run it
 
@@ -88,5 +124,6 @@ Set `Shop:Checkout` in `appsettings.json` to `Naive` or `Safe`.
 
 - [x] Sample shop with a reproducible double spend
 - [x] Control the order of queries across requests
-- [ ] Search orderings until a rule breaks
-- [ ] Timeline report and replayable test
+- [x] Search orders until a rule breaks, with a timeline and a replayable order
+- [ ] Skip orders that cannot change the outcome
+- [ ] NuGet package
