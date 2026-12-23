@@ -6,6 +6,29 @@
     <Nullable>enable</Nullable>
   </PropertyGroup>
 
+  <PropertyGroup>
+    <PackageId>Interleave</PackageId>
+    <Version>0.1.0-preview.1</Version>
+    <Authors>Victor Ajadi</Authors>
+    <Description>Finds and replays database race conditions, such as double spends, by controlling the order of queries across requests. For EF Core on PostgreSQL.</Description>
+    <PackageTags>efcore;postgresql;npgsql;concurrency;race-condition;testing</PackageTags>
+    <PackageLicenseExpression>MIT</PackageLicenseExpression>
+    <PackageProjectUrl>https://github.com/victorFaust/Interleave</PackageProjectUrl>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+    <RepositoryUrl>https://github.com/victorFaust/Interleave</RepositoryUrl>
+    <PublishRepositoryUrl>true</PublishRepositoryUrl>
+    <!-- Debug symbols travel inside the package, so there is one file to upload. -->
+    <DebugType>embedded</DebugType>
+    <EmbedUntrackedSources>true</EmbedUntrackedSources>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <!-- Overrides and ToString need no comments of their own. -->
+    <NoWarn>$(NoWarn);CS1591</NoWarn>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <None Include="..\..\README.md" Pack="true" PackagePath="\" />
+  </ItemGroup>
+
   <ItemGroup>
     <PackageReference Include="Microsoft.EntityFrameworkCore.Relational" Version="10.0.16" />
     <PackageReference Include="Npgsql" Version="10.0.4" />
