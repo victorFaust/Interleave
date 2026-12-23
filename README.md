@@ -1,5 +1,7 @@
 # Interleave
 
+[![Tests](https://github.com/victorFaust/Interleave/actions/workflows/tests.yml/badge.svg)](https://github.com/victorFaust/Interleave/actions/workflows/tests.yml)
+
 Finds the bug that lets customers spend the same money twice.
 
 Interleave runs two or more requests against a real PostgreSQL database, tries
@@ -127,3 +129,7 @@ Set `Shop:Checkout` in `appsettings.json` to `Naive` or `Safe`.
 - [x] Search orders until a rule breaks, with a timeline and a replayable order
 - [ ] Skip orders that cannot change the outcome
 - [ ] NuGet package
+
+## License
+
+[MIT](LICENSE)

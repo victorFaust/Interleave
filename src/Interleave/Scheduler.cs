@@ -155,11 +155,23 @@ internal sealed class Scheduler
         var clock = Stopwatch.StartNew();
         while (!await WaitUntilAsync(() => step.Owner.Running != step, _options.LockCheckInterval).ConfigureAwait(false))
         {
-            if (await step.IsBlockedAsync().ConfigureAwait(false)) return false;
+            try
+            {
+                if (await step.IsBlockedAsync().ConfigureAwait(false)) return false;
+            }
+            catch (Exception) when (HasFinished(step))
+            {
+                // The step ended while it was being checked, so the failed check does not matter.
+            }
             if (clock.Elapsed > _options.StepTimeout)
                 throw Error($"A step of '{step.Owner.Name}' did not finish in time, and it is not waiting for a lock.");
         }
         return true;
+    }
+
+    private bool HasFinished(Step step)
+    {
+        lock (_lock) return step.Owner.Running != step;
     }
 
     private async Task<bool> WaitUntilAsync(Func<bool> condition, TimeSpan timeout)
