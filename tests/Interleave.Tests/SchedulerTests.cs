@@ -83,6 +83,23 @@ public class SchedulerTests
     }
 
     [Fact]
+    public async Task A_lock_check_that_fails_after_its_step_finished_is_ignored()
+    {
+        var checkStarted = new TaskCompletionSource();
+
+        var result = await Interleaving.RunAsync(["A"], Fast,
+            ("A", () => Step("A1", work: () => checkStarted.Task, isBlocked: () =>
+            {
+                checkStarted.TrySetResult();
+                Thread.Sleep(200); // The step finishes while the check is still running.
+                throw new ObjectDisposedException("connection");
+            })),
+            ("B", () => Steps("B1")));
+
+        Assert.Equal("A1 B1", Sql(result.Timeline));
+    }
+
+    [Fact]
     public async Task Giving_a_turn_to_a_finished_request_explains_what_happened()
     {
         var error = await Assert.ThrowsAsync<InterleavingException>(() =>

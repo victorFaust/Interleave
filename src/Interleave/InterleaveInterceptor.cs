@@ -16,23 +16,31 @@ public sealed class InterleaveInterceptor : DbCommandInterceptor, IDbTransaction
         if (connection is not NpgsqlConnection postgres)
             throw new InterleavingException("Interleave only supports PostgreSQL through Npgsql.");
 
+        // The lock check gets its own connection, made now: by the time the check runs, the
+        // request may have finished and disposed this one.
+        var probe = (NpgsqlConnection)((ICloneable)postgres).Clone();
         var processId = postgres.ProcessID;
-        return request.BeginStepAsync(kind, sql, () => IsBlockedAsync(postgres, processId), ct);
+        return request.BeginStepAsync(kind, sql, () => IsBlockedAsync(probe, processId), ct);
     }
 
     private static void Begin(StepKind kind, string? sql, DbConnection? connection) =>
         BeginAsync(kind, sql, connection, CancellationToken.None).GetAwaiter().GetResult();
 
-    // Uses a second connection, because the first one is busy with the step being checked.
-    private static async Task<bool> IsBlockedAsync(NpgsqlConnection busy, int processId)
+    private static async Task<bool> IsBlockedAsync(NpgsqlConnection probe, int processId)
     {
-        await using var connection = (NpgsqlConnection)((ICloneable)busy).Clone();
-        await connection.OpenAsync().ConfigureAwait(false);
-        await using var command = new NpgsqlCommand("SELECT cardinality(pg_blocking_pids($1)) > 0", connection)
+        await probe.OpenAsync().ConfigureAwait(false);
+        try
         {
-            Parameters = { new() { Value = processId } }
-        };
-        return (bool)(await command.ExecuteScalarAsync().ConfigureAwait(false))!;
+            await using var command = new NpgsqlCommand("SELECT cardinality(pg_blocking_pids($1)) > 0", probe)
+            {
+                Parameters = { new() { Value = processId } }
+            };
+            return (bool)(await command.ExecuteScalarAsync().ConfigureAwait(false))!;
+        }
+        finally
+        {
+            await probe.CloseAsync().ConfigureAwait(false);
+        }
     }
 
     private static void End(bool failed = false) => Scheduler.Current?.EndStep(failed);
