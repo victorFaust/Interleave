@@ -1,4 +1,5 @@
 using System.Net;
+using Interleave;
 
 namespace GiftCardShop.Tests;
 
@@ -22,34 +23,61 @@ public class DoubleSpendTests(PostgresFixture postgres) : IClassFixture<Postgres
     [Fact]
     public Task Naive_checkout_spends_the_same_money_twice() => WithShop("Naive", async shop =>
     {
-        var (statuses, card) = await RaceTwoCheckouts(shop);
+        var (statuses, card, timeline) = await RaceTwoCheckouts(shop, "A", "B");
 
         // Documents the bug: a 100 card has paid for 200 of goods.
         Assert.Equal([HttpStatusCode.OK, HttpStatusCode.OK], statuses);
         Assert.Equal(200, card.Spent);
         Assert.Equal(0, card.Balance);
+        Assert.Equal("A:Query B:Query A:Query A:Commit B:Query B:Commit", Summary(timeline));
     });
 
     [Fact]
-    public Task Safe_checkout_survives_the_same_ordering() => WithShop("Safe", async shop =>
+    public Task Naive_checkout_is_correct_when_the_first_commits_before_the_second_reads() => WithShop("Naive", async shop =>
     {
-        var (statuses, card) = await RaceTwoCheckouts(shop);
+        var (statuses, card, _) = await RaceTwoCheckouts(shop, "A", "A", "A", "B");
+
+        Assert.Equal([HttpStatusCode.OK, HttpStatusCode.Conflict], statuses);
+        Assert.Equal(100, card.Spent);
+    });
+
+    [Fact]
+    public Task Safe_checkout_survives_the_ordering_that_breaks_the_naive_one() => WithShop("Safe", async shop =>
+    {
+        var (statuses, card, _) = await RaceTwoCheckouts(shop, "A", "B");
 
         Assert.Equal([HttpStatusCode.OK, HttpStatusCode.Conflict], statuses);
         Assert.Equal(100, card.Spent);
         Assert.Equal(0, card.Balance);
     });
 
-    private static async Task<(HttpStatusCode[] Statuses, GiftCardView Card)> RaceTwoCheckouts(ShopApp shop)
+    [Fact]
+    public Task Safe_checkout_waits_for_the_row_lock_and_then_rejects() => WithShop("Safe", async shop =>
+    {
+        // B updates the card while A's own update is still uncommitted.
+        var (statuses, card, timeline) = await RaceTwoCheckouts(shop, "A", "B", "A", "B");
+
+        Assert.Equal([HttpStatusCode.OK, HttpStatusCode.Conflict], statuses);
+        Assert.Equal(100, card.Spent);
+        var blocked = Assert.Single(timeline, step => step.Blocked);
+        Assert.Equal("B", blocked.Request);
+        Assert.StartsWith("UPDATE", blocked.Sql);
+    });
+
+    private static async Task<(HttpStatusCode[] Statuses, GiftCardView Card, Timeline Timeline)> RaceTwoCheckouts(
+        ShopApp shop, params string[] order)
     {
         var id = await shop.CreateCardAsync(100);
-        shop.Barrier.Arm();
 
-        var responses = await Task.WhenAll(shop.CheckoutAsync(id, 100), shop.CheckoutAsync(id, 100));
+        var run = await Interleaving.RunAsync(order,
+            ("A", () => shop.CheckoutAsync(id, 100)),
+            ("B", () => shop.CheckoutAsync(id, 100)));
 
-        Assert.Equal(2, shop.Barrier.Reads); // Proves the ordering was really forced.
-        return (responses.Select(r => r.StatusCode).Order().ToArray(), await shop.GetCardAsync(id));
+        return (run.Results.Select(r => r.StatusCode).ToArray(), await shop.GetCardAsync(id), run.Timeline);
     }
+
+    private static string Summary(Timeline timeline) =>
+        string.Join(' ', timeline.Select(step => $"{step.Request}:{step.Kind}"));
 
     private async Task WithShop(string checkout, Func<ShopApp, Task> test)
     {
