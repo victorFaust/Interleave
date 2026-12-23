@@ -1,0 +1,12 @@
+<Solution>
+  <Folder Name="/samples/">
+    <Project Path="samples/GiftCardShop/GiftCardShop.csproj" />
+  </Folder>
+  <Folder Name="/src/">
+    <Project Path="src/Interleave/Interleave.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/GiftCardShop.Tests/GiftCardShop.Tests.csproj" />
+    <Project Path="tests/Interleave.Tests/Interleave.Tests.csproj" />
+  </Folder>
+</Solution>
