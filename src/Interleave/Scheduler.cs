@@ -44,6 +44,9 @@ internal sealed class Scheduler
         }
     }
 
+    /// <summary>The steps in the order they started. Read this only after the run.</summary>
+    public IReadOnlyList<Step> Steps => _started;
+
     /// <summary>Marks the calling async flow as this request until disposed.</summary>
     public IDisposable Enter(string name)
     {
@@ -123,6 +126,7 @@ internal sealed class Scheduler
         lock (_lock)
         {
             step = participant.Waiting!;
+            step.BlockedRequests = _participants.Where(p => p.Running is not null).Select(p => p.Name).ToArray();
             participant.Waiting = null;
             participant.Running = step;
             participant.Steps++;
@@ -258,6 +262,9 @@ internal sealed class Scheduler
         public Task<bool> IsBlockedAsync() => isBlocked();
         public TaskCompletionSource Turn { get; } = NewSignal();
         public bool Blocked { get; set; }
+
+        /// <summary>Requests that were stuck behind a lock when this step started.</summary>
+        public IReadOnlyList<string> BlockedRequests { get; set; } = [];
         public bool Failed { get; set; }
     }
 }

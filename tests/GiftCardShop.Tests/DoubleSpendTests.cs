@@ -64,6 +64,32 @@ public class DoubleSpendTests(PostgresFixture postgres) : IClassFixture<Postgres
         Assert.StartsWith("UPDATE", blocked.Sql);
     });
 
+    [Fact]
+    public Task Search_finds_the_double_spend_and_its_order_replays_it() => WithShop("Naive", async shop =>
+    {
+        var search = await SearchForDoubleSpend(shop);
+
+        var violation = Assert.IsType<Violation<HttpResponseMessage>>(search.Violation);
+        var (_, card, _) = await RaceTwoCheckouts(shop, [.. violation.Order]);
+        Assert.Equal(200, card.Spent);
+    });
+
+    [Fact]
+    public Task Search_finds_no_order_that_breaks_the_safe_checkout() => WithShop("Safe", async shop =>
+    {
+        var search = await SearchForDoubleSpend(shop);
+
+        Assert.True(search.IsComplete, search.ToString());
+        Assert.True(search.OrdersTried > 10, search.ToString());
+    });
+
+    private static Task<SearchResult<HttpResponseMessage>> SearchForDoubleSpend(ShopApp shop) =>
+        Interleaving.SearchAsync(
+            setup: () => shop.CreateCardAsync(100),
+            rule: async (card, _) => (await shop.GetCardAsync(card)) is { Spent: 100, Balance: 0 },
+            ("A", card => shop.CheckoutAsync(card, 100)),
+            ("B", card => shop.CheckoutAsync(card, 100)));
+
     private static async Task<(HttpStatusCode[] Statuses, GiftCardView Card, Timeline Timeline)> RaceTwoCheckouts(
         ShopApp shop, params string[] order)
     {

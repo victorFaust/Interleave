@@ -1,7 +1,7 @@
 namespace Interleave;
 
 /// <summary>Runs requests together while controlling the order of their database steps.</summary>
-public static class Interleaving
+public static partial class Interleaving
 {
     /// <inheritdoc cref="RunAsync{T}(IReadOnlyList{string}, InterleavingOptions, ValueTuple{string, Func{Task{T}}}[])"/>
     public static Task<InterleavingResult<T>> RunAsync<T>(
@@ -15,7 +15,11 @@ public static class Interleaving
     /// </summary>
     /// <exception cref="InterleavingException">The order could not be followed.</exception>
     public static async Task<InterleavingResult<T>> RunAsync<T>(
-        IReadOnlyList<string> order, InterleavingOptions options, params (string Name, Func<Task<T>> Run)[] requests)
+        IReadOnlyList<string> order, InterleavingOptions options, params (string Name, Func<Task<T>> Run)[] requests) =>
+        (await RunCoreAsync(order, options, requests).ConfigureAwait(false)).Result;
+
+    private static async Task<(InterleavingResult<T> Result, IReadOnlyList<Scheduler.Step> Steps)> RunCoreAsync<T>(
+        IReadOnlyList<string> order, InterleavingOptions options, (string Name, Func<Task<T>> Run)[] requests)
     {
         var scheduler = new Scheduler(order, requests.Select(r => r.Name).ToArray(), options);
 
@@ -39,7 +43,7 @@ public static class Interleaving
             throw;
         }
 
-        return new InterleavingResult<T>(await all.ConfigureAwait(false), scheduler.Timeline);
+        return (new InterleavingResult<T>(await all.ConfigureAwait(false), scheduler.Timeline), scheduler.Steps);
     }
 }
 
