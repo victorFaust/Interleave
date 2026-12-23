@@ -1,0 +1,8 @@
+<Solution>
+  <Folder Name="/samples/">
+    <Project Path="samples/GiftCardShop/GiftCardShop.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/GiftCardShop.Tests/GiftCardShop.Tests.csproj" />
+  </Folder>
+</Solution>
